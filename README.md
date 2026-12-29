@@ -5,9 +5,54 @@ a document specialist extracts the claim fields, a fraud-signal specialist and a
 in parallel, and the supervisor merges their findings with a source for each one. Flagged claims go to a
 fraud analyst; the rest go to the adjuster. Nothing here approves or denies a claim.
 
-PRD: [PRD-CH04-CLAIMS-INTAKE-MULTI-AGENT](../../../PRDs/PRD-CH04-CLAIMS-INTAKE-MULTI-AGENT.md)
-
 All policies, claimants and forms are synthetic.
+
+## Architecture and flow diagrams
+
+Full diagrams, each with a short description, are in `docs/`: [architecture](docs/architecture.md), [request flow](docs/request-flow.md), [agentic flow](docs/agentic-flow.md), [MCP and agent invocations](docs/mcp-agent-invocations.md).
+
+```mermaid
+flowchart LR
+  API["REST API app/main.py"] --> Agent["IntakeAgent app/agent.py"]
+  MCP["MCP server app/mcp_server.py"] --> Agent
+  Agent --> Specialists["document, fraud and coverage specialists"]
+  Specialists --> Store["app/store.py Store"]
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API as app/main.py
+  participant A as IntakeAgent
+  C->>API: POST /v1/claims/{id}/intake with X-Account-Id
+  API->>A: run(insurer_id, claim_id)
+  A-->>API: routed, refused, denied or failed
+  API-->>C: IntakeOut or error
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Load
+  Load --> Documents: policy found
+  Documents --> Fraud
+  Documents --> Coverage
+  Fraud --> Supervisor
+  Coverage --> Supervisor
+  Supervisor --> Record
+  Record --> Routed
+  Routed --> [*]
+```
+
+```mermaid
+sequenceDiagram
+  participant H as MCP host
+  participant MCP as app/mcp_server.py
+  participant A as IntakeAgent
+  H->>MCP: claim.intake(insurer_id, claim_id)
+  MCP->>A: run, each tool checked against TOOL_PERMISSIONS
+  A-->>MCP: route, summary and findings
+  MCP-->>H: result
+```
 
 ## Architecture
 
@@ -92,11 +137,11 @@ Run on this machine: `/health/live` returned 200, `/health/ready` returned `{"st
 
 ## Not exercised
 
-- Amazon Bedrock multi-agent collaboration: the PRD names it. This project runs the supervisor and specialists
+- Amazon Bedrock multi-agent collaboration: it is one AWS option for this design. This project runs the supervisor and specialists
   as LangGraph nodes. `BedrockModel` (summary wording) is code only and was not called.
 - Amazon Textract (`textract_text`): not called; the offline extractor reads text.
-- AWS Step Functions (the PRD's intake workflow): LangGraph plays this role here.
+- AWS Step Functions (an intake workflow option): LangGraph plays this role here.
 - Amazon S3 (documents), Amazon DynamoDB (claim state; PostgreSQL stands in), Amazon Comprehend (entity checks; not implemented).
-- The fraud model is rules only; real fraud-model training is out of scope in the PRD.
+- The fraud model is rules only; real fraud-model training is out of scope.
 - Average intake time was measured offline, not on AWS.
 - Production readiness is not claimed.

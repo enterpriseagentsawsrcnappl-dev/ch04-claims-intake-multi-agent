@@ -26,8 +26,7 @@ app = FastAPI(
     title="Insurance Claims Intake with Specialist Agents (ch04)",
     version="0.1.0",
     description="A supervisor agent with document, fraud-signal and coverage specialists prepares one intake "
-                "summary per claim with sources, and routes it. It never approves or denies. "
-                "PRD: PRD-CH04-CLAIMS-INTAKE-MULTI-AGENT.",
+                "summary per claim with sources, and routes it. It never approves or denies.",
 )
 
 
